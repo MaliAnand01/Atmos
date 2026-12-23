@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { saved } from './saved';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
 
@@ -34,7 +35,11 @@ axiosInstance.interceptors.response.use(
 
 class ApiService {
   async get(endpoint) {
-    return axiosInstance.get(endpoint);
+    // The free server sleeps when nobody visits. Show the saved list if it takes too long to wake.
+    const spare = saved(endpoint), real = axiosInstance.get(endpoint);
+    if (spare === undefined) return real;
+    const late = new Promise((done) => setTimeout(() => done(spare), 3000));
+    return Promise.race([real.catch(() => spare), late]);
   }
 
   async post(endpoint, data) {

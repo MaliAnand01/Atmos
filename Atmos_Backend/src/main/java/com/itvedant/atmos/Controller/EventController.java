@@ -1,5 +1,6 @@
 package com.itvedant.atmos.Controller;
 
+import com.itvedant.atmos.DTO.EventUpdateDTO;
 import com.itvedant.atmos.Entity.Event;
 import com.itvedant.atmos.Service.EventService;
 import com.itvedant.atmos.security.CurrentUser;
@@ -86,9 +87,9 @@ public class EventController {
 
     // Updates mutable fields of an existing event
     @PutMapping("/{id}")
-    public ResponseEntity<Event> updateEvent(@PathVariable Long id, @RequestBody Event event) {
+    public ResponseEntity<Event> updateEvent(@PathVariable Long id, @RequestBody EventUpdateDTO updates) {
         eventService.getEventById(id).ifPresent(e -> CurrentUser.requireOwner(e.getOrganizerId()));
-        return ResponseEntity.ok(eventService.updateEvent(id, event));
+        return ResponseEntity.ok(eventService.updateEvent(id, updates));
     }
 
     // Soft-deletes an event by ID

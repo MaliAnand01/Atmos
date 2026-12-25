@@ -1,6 +1,7 @@
 package com.itvedant.atmos.Service;
 
 import com.itvedant.atmos.Entity.Booking;
+import com.itvedant.atmos.DTO.EventUpdateDTO;
 import com.itvedant.atmos.Entity.Event;
 import com.itvedant.atmos.Entity.User;
 import com.itvedant.atmos.Repo.BookingRepository;
@@ -122,7 +123,7 @@ public class EventService {
 
     // Applies partial updates; only non-null fields from the request are written
     @Transactional
-    public Event updateEvent(Long id, Event updates) {
+    public Event updateEvent(Long id, EventUpdateDTO updates) {
         if (id == null) throw new RuntimeException("ID must not be null");
         if (updates.getTotalCapacity() != null && eventRepository.changeCapacity(id, updates.getTotalCapacity()) == 0
                 && eventRepository.existsById(id)) {

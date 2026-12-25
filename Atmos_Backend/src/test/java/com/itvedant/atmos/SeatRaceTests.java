@@ -1,5 +1,6 @@
 package com.itvedant.atmos;
 
+import com.itvedant.atmos.DTO.EventUpdateDTO;
 import com.itvedant.atmos.Entity.Event;
 import com.itvedant.atmos.Repo.BookingRepository;
 import com.itvedant.atmos.Repo.EventRepository;
@@ -20,7 +21,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = {"DB_URL=jdbc:h2:mem:race;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER", "DB_USERNAME=sa", "DB_PASSWORD="})
+@SpringBootTest(properties = "TEST_DB_NAME=race")
 class SeatRaceTests {
 
     static final long EVENT = 5L, BUYER = 2L;
@@ -42,7 +43,7 @@ class SeatRaceTests {
     @Test
     void editingAnEventDoesNotBringSoldSeatsBack() throws Exception {
         openWith(20);
-        Event newTitle = new Event();
+        EventUpdateDTO newTitle = new EventUpdateDTO();
         newTitle.setTitle("New title");
         Callable<Object> buy = () -> eventService.bookEvent(BUYER, EVENT, 1);
         Callable<Object> edit = () -> eventService.updateEvent(EVENT, newTitle);
@@ -56,7 +57,7 @@ class SeatRaceTests {
         openWith(10);
         eventService.bookEvent(BUYER, EVENT, 6);
 
-        Event smaller = new Event();
+        EventUpdateDTO smaller = new EventUpdateDTO();
         smaller.setTotalCapacity(5);
         assertThrows(RuntimeException.class, () -> eventService.updateEvent(EVENT, smaller));
         assertEquals(4, seatsLeft());

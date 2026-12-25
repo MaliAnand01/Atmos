@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 // Runs the real app on a built-in database, with a small local server standing in for the mail script
 @SpringBootTest(properties = {
-        "DB_URL=jdbc:h2:mem:flows;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER", "DB_USERNAME=sa", "DB_PASSWORD=",
+        "TEST_DB_NAME=flows",
         "MAIL_SECRET=test-secret", "DEMO_PASSWORD=demo-pass", "ADMIN_PASSWORD=admin-pass",
         "RAZORPAY_KEY_ID=", "RAZORPAY_KEY_SECRET="})
 @AutoConfigureMockMvc
@@ -320,6 +320,17 @@ class AtmosFlowTests {
         assertEquals(0, event.getAvailableCapacity());
         event.setAvailableCapacity(seats);
         events.save(event);
+    }
+
+    @Test
+    void editingOneFieldKeepsTheOthers() throws Exception {
+        String admin = login("admin@atmos.com", "admin-pass").get("token").asText();
+        String id = call("POST", "/events", newEvent(), admin).body().get("id").asText();
+        assertEquals(200, call("PUT", "/events/" + id, Map.of("active", false), admin).status());
+        JsonNode event = call("PUT", "/events/" + id, Map.of("title", "Renamed"), admin).body();
+        assertEquals("Renamed", event.get("title").asText());
+        assertEquals(10.0, event.get("price").asDouble());
+        assertFalse(event.get("active").asBoolean());
     }
 
     @Test

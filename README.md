@@ -16,7 +16,7 @@ Find events in Mumbai by mood. Move a slider from chill to high energy, pick a n
 
 - **Backend:** Java 17, Spring Boot 3.4, Spring Security with JWT, Spring Data JPA, MySQL or H2
 - **Frontend:** React 19, Vite, Tailwind CSS, Framer Motion, GSAP
-- **Services:** Brevo for email, Razorpay for payments, Render and Vercel for hosting
+- **Services:** Google Apps Script for email, Razorpay for payments, Render and Vercel for hosting
 
 ## Run it
 
@@ -35,6 +35,8 @@ npm install
 npm run dev
 ```
 
+To send real emails, follow the steps at the top of `Atmos_Backend/gmail-sender.gs`.
+
 Open `http://localhost:5173`. Set `ADMIN_PASSWORD` and `DEMO_PASSWORD` in `.env` to log in as `admin@atmos.com`, `organizer@atmos.com` or `testuser@gmail.com`.
 
 ## Tests
@@ -44,7 +46,7 @@ cd Atmos_Backend
 ./mvnw test
 ```
 
-They run the real app through sign-up, password reset, publishing, booking, cancelling and permission checks. A small local server stands in for Brevo.
+They run the real app through sign-up, password reset, publishing, booking, cancelling and permission checks. A small local server stands in for the mail script.
 
 ## Where things are
 

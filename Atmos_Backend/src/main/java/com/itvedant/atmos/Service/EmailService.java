@@ -13,29 +13,27 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Map;
 
-// Sends email through Brevo's web API. Render's free plan blocks the SMTP ports, so SMTP cannot work there.
+// Sends email through a small Google Apps Script (gmail-sender.gs), which uses Gmail over HTTPS.
+// Render's free plan blocks the SMTP ports, so SMTP cannot work there.
 @Service
 public class EmailService {
 
     private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
 
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(HttpClient.Redirect.NORMAL).build(); // Apps Script answers through a redirect
     private final ObjectMapper json;
-    private final String apiKey;
-    private final String fromEmail;
-    private final String apiUrl;
+    private final String scriptUrl;
+    private final String secret;
 
     public EmailService(ObjectMapper json,
-            @Value("${BREVO_API_KEY:}") String apiKey,
-            @Value("${MAIL_FROM:}") String fromEmail,
-            @Value("${BREVO_API_URL:https://api.brevo.com/v3/smtp/email}") String apiUrl) {
+            @Value("${MAIL_SCRIPT_URL:}") String scriptUrl,
+            @Value("${MAIL_SECRET:}") String secret) {
         this.json = json;
-        this.apiKey = apiKey.trim();
-        this.fromEmail = fromEmail.trim();
-        this.apiUrl = apiUrl;
+        this.scriptUrl = scriptUrl.trim();
+        this.secret = secret.trim();
     }
 
     // Waits for the result and throws on failure: without the code the user is stuck
@@ -111,31 +109,28 @@ public class EmailService {
     }
 
     private void send(String toEmail, String subject, String content) {
-        if (apiKey.isEmpty() || fromEmail.isEmpty()) {
-            logger.error("Email is not set up: BREVO_API_KEY or MAIL_FROM is missing");
+        if (scriptUrl.isEmpty() || secret.isEmpty()) {
+            logger.error("Email is not set up: MAIL_SCRIPT_URL or MAIL_SECRET is missing");
             throw new RuntimeException("We could not send the email. Please try again later.");
         }
         try {
             String body = json.writeValueAsString(Map.of(
-                    "sender", Map.of("name", "Atmos", "email", fromEmail),
-                    "to", List.of(Map.of("email", toEmail)),
-                    "subject", subject,
-                    "htmlContent", content));
-            HttpRequest request = HttpRequest.newBuilder(URI.create(apiUrl))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("api-key", apiKey)
+                    "secret", secret, "to", toEmail, "subject", subject, "html", content));
+            HttpRequest request = HttpRequest.newBuilder(URI.create(scriptUrl))
+                    .timeout(Duration.ofSeconds(20))
                     .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 == 2) return;
-            // Brevo explains the reason here, such as an unverified sender or a blocked IP address
-            logger.error("Brevo refused the email: {} {}", response.statusCode(), response.body());
+            // Google answers 200 even for errors, so only {"ok":true} counts as sent
+            String reply = response.body();
+            if (reply.startsWith("{") && json.readTree(reply).path("ok").asBoolean()) return;
+            logger.error("The mail script did not send the email: {} {}", response.statusCode(),
+                    reply.substring(0, Math.min(300, reply.length())));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
-            logger.error("Could not reach Brevo", e);
+            logger.error("Could not reach the mail script", e);
         }
         throw new RuntimeException("We could not send the email. Please try again later.");
     }

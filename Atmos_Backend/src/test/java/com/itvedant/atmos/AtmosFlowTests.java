@@ -32,17 +32,17 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-// Runs the real app on a built-in database, with a small local server standing in for Brevo
+// Runs the real app on a built-in database, with a small local server standing in for the mail script
 @SpringBootTest(properties = {
         "DB_URL=jdbc:h2:mem:flows;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER", "DB_USERNAME=sa", "DB_PASSWORD=",
-        "BREVO_API_KEY=test-key", "MAIL_FROM=atmos@example.com", "DEMO_PASSWORD=demo-pass", "ADMIN_PASSWORD=admin-pass",
+        "MAIL_SECRET=test-secret", "DEMO_PASSWORD=demo-pass", "ADMIN_PASSWORD=admin-pass",
         "RAZORPAY_KEY_ID=", "RAZORPAY_KEY_SECRET="})
 @AutoConfigureMockMvc
 class AtmosFlowTests {
 
     static final List<JsonNode> sent = new CopyOnWriteArrayList<>();
-    static volatile int brevoStatus = 201;
-    static HttpServer brevo;
+    static volatile boolean mailWorks = true;
+    static HttpServer mail;
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -54,23 +54,31 @@ class AtmosFlowTests {
     record Reply(int status, JsonNode body) {}
 
     @DynamicPropertySource
-    static void fakeBrevo(DynamicPropertyRegistry registry) throws Exception {
-        brevo = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        brevo.createContext("/", exchange -> {
-            assertEquals("test-key", exchange.getRequestHeaders().getFirst("api-key"));
-            if (brevoStatus == 201) sent.add(new ObjectMapper().readTree(exchange.getRequestBody()));
-            exchange.sendResponseHeaders(brevoStatus, -1);
+    static void fakeMailScript(DynamicPropertyRegistry registry) throws Exception {
+        mail = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        // Like Google: take the POST, redirect, then give the answer with status 200 even when it failed
+        mail.createContext("/exec", exchange -> {
+            JsonNode body = new ObjectMapper().readTree(exchange.getRequestBody());
+            if (mailWorks && "test-secret".equals(body.path("secret").asText())) sent.add(body);
+            exchange.getResponseHeaders().add("Location", "/answer");
+            exchange.sendResponseHeaders(302, -1);
             exchange.close();
         });
-        brevo.start();
-        registry.add("BREVO_API_URL", () -> "http://127.0.0.1:" + brevo.getAddress().getPort() + "/");
+        mail.createContext("/answer", exchange -> {
+            byte[] answer = (mailWorks ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"quota\"}").getBytes();
+            exchange.sendResponseHeaders("GET".equals(exchange.getRequestMethod()) ? 200 : 405, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        mail.start();
+        registry.add("MAIL_SCRIPT_URL", () -> "http://127.0.0.1:" + mail.getAddress().getPort() + "/exec");
     }
 
     @AfterAll
-    static void stop() { brevo.stop(0); }
+    static void stop() { mail.stop(0); }
 
     @BeforeEach
-    void reset() { sent.clear(); brevoStatus = 201; }
+    void reset() { sent.clear(); mailWorks = true; }
 
     Reply call(String method, String path, Object body, String token) throws Exception {
         MockHttpServletRequestBuilder r = request(org.springframework.http.HttpMethod.valueOf(method), "/api" + path)
@@ -93,7 +101,7 @@ class AtmosFlowTests {
     }
 
     String lastCode() {
-        Matcher m = Pattern.compile(">(\\d{6})<").matcher(sent.get(sent.size() - 1).get("htmlContent").asText());
+        Matcher m = Pattern.compile(">(\\d{6})<").matcher(sent.get(sent.size() - 1).get("html").asText());
         assertTrue(m.find());
         return m.group(1);
     }
@@ -114,8 +122,7 @@ class AtmosFlowTests {
         Reply r = register("a@example.com", "ROLE_USER");
         assertTrue(r.body().get("emailSent").asBoolean());
         assertTrue(r.body().get("token").isNull());
-        assertEquals("a@example.com", sent.get(0).at("/to/0/email").asText());
-        assertEquals("atmos@example.com", sent.get(0).at("/sender/email").asText());
+        assertEquals("a@example.com", sent.get(0).get("to").asText());
         assertTrue(login("a@example.com", "Abcd@123").get("token").isNull());
 
         String id = r.body().get("id").asText();
@@ -131,13 +138,13 @@ class AtmosFlowTests {
 
     @Test
     void failedEmailIsReportedAndCanBeRetried() throws Exception {
-        brevoStatus = 401;
+        mailWorks = false;
         Reply r = register("b@example.com", "ROLE_USER");
         assertEquals(200, r.status());
         assertFalse(r.body().get("emailSent").asBoolean());
         String id = r.body().get("id").asText();
         assertEquals(400, call("POST", "/auth/resend-otp", Map.of("userId", id), null).status());
-        brevoStatus = 201;
+        mailWorks = true;
         assertEquals(200, call("POST", "/auth/resend-otp", Map.of("userId", id), null).status());
         // A second code within the same minute is refused
         assertEquals(400, call("POST", "/auth/resend-otp", Map.of("userId", id), null).status());

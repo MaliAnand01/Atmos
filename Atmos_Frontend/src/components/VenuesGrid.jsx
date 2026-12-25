@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useState, useEffect, useCallback } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { 
   MapPin, 
   Users, 
@@ -13,8 +12,6 @@ import {
 import { api } from "../services/api";
 import VenueDetailModal from "./VenueDetailModal";
 import { cn } from "../utils/cn";
-
-gsap.registerPlugin(ScrollTrigger);
 
 const BENTO_CLASSES = [
   "md:col-span-2 md:row-span-2 lg:col-span-2 lg:row-span-2", // 0: Large
@@ -30,8 +27,7 @@ export default function VenuesGrid() {
   const [selectedVenue, setSelectedVenue] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const containerRef = useRef(null);
-  const cardsRef = useRef([]);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const fetchVenues = async () => {
@@ -48,102 +44,13 @@ export default function VenuesGrid() {
     fetchVenues();
   }, []);
 
-  useEffect(() => {
-    if (!loading && venues.length > 0) {
-      // 1. Reset and Kill previous triggers
-      cardsRef.current = cardsRef.current.filter(Boolean); // Clean up any nulls first
-      
-      ScrollTrigger.getAll().forEach(t => {
-        if (t.vars.id?.includes('venuesGrid')) t.kill();
-      });
-
-      // 2. Initial sequence for grid entry
-
-      // Entry animation for cards
-      gsap.fromTo(cardsRef.current, 
-        { 
-          opacity: 0, 
-          y: 50, 
-          scale: 0.9,
-          rotationX: 10
-        },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          rotationX: 0,
-          duration: 1.2,
-          stagger: 0.1,
-          ease: "expo.out",
-          force3D: true,
-          scrollTrigger: {
-            id: 'venuesGrid',
-            trigger: containerRef.current,
-            start: "top 80%",
-            toggleActions: "play none none none"
-          }
-        }
-      );
-
-      // Mobile Center-Stage Activation
-      const mm = gsap.matchMedia();
-      mm.add("(max-width: 768px)", () => {
-        cardsRef.current.forEach((card, i) => {
-          if (!card) return;
-          
-          const img = card.querySelector('img');
-          const overlay = card.querySelector('.metadata-overlay');
-          const button = card.querySelector('.action-btn');
-
-          ScrollTrigger.create({
-            id: `venuesGrid-mobile-${i}`,
-            trigger: card,
-            start: "top 85%",
-            end: "bottom 15%",
-            onEnter: () => {
-              gsap.to(img, { scale: 1.1, duration: 0.6, ease: "power2.out" });
-              gsap.to(overlay, { y: 0, opacity: 1, duration: 0.4, ease: "power2.out" });
-              gsap.to(button, { opacity: 1, x: 0, duration: 0.4, ease: "back.out(1.7)" });
-            },
-            onEnterBack: () => {
-              gsap.to(img, { scale: 1.1, duration: 0.6, ease: "power2.out" });
-              gsap.to(overlay, { y: 0, opacity: 1, duration: 0.4, ease: "power2.out" });
-              gsap.to(button, { opacity: 1, x: 0, duration: 0.4, ease: "back.out(1.7)" });
-            },
-            onLeave: () => {
-              gsap.to(img, { scale: 1, duration: 0.5, ease: "power2.inOut" });
-              gsap.to(overlay, { y: 20, opacity: 0, duration: 0.4, ease: "power2.in" });
-              gsap.to(button, { opacity: 0, x: 20, duration: 0.3, ease: "power2.in" });
-            },
-            onLeaveBack: () => {
-              gsap.to(img, { scale: 1, duration: 0.5, ease: "power2.inOut" });
-              gsap.to(overlay, { y: 20, opacity: 0, duration: 0.4, ease: "power2.in" });
-              gsap.to(button, { opacity: 0, x: 20, duration: 0.3, ease: "power2.in" });
-            }
-          });
-        });
-      });
-
-      return () => mm.revert();
-    }
-  }, [loading, venues]);
-
   const handleVenueClick = useCallback((venue) => {
     setSelectedVenue(venue);
     setIsModalOpen(true);
   }, []);
 
-  const addToRefs = (el) => {
-    if (el && !cardsRef.current.includes(el)) {
-      cardsRef.current.push(el);
-    }
-  };
-
-  // Reset refs before rendering to avoid growing arrays
-  cardsRef.current = [];
-
   return (
-    <div className="w-full max-w-7xl mx-auto px-6 py-20 overflow-hidden" ref={containerRef}>
+    <div className="w-full max-w-7xl mx-auto px-6 py-20 overflow-hidden">
       {/* Cinematic Header Section */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-12 mb-20">
         <div className="space-y-6">
@@ -169,7 +76,7 @@ export default function VenuesGrid() {
         </div>
       </div>
 
-      {/* Bento Grid Layout (GSAP Powered) */}
+      {/* Bento grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 auto-rows-[260px] md:auto-rows-[300px] grid-flow-dense">
         {loading ? (
           Array.from({ length: 6 }).map((_, i) => (
@@ -181,45 +88,36 @@ export default function VenuesGrid() {
             const isLarge = bentoClass.includes("row-span-2") && bentoClass.includes("col-span-2");
             
             return (
-              <div
+              // Each card fades in when it reaches the screen itself. Do not add a CSS transition for
+              // opacity or transform here: it fights this animation and keeps the card invisible.
+              <motion.div
                 key={venue.id}
-                ref={addToRefs}
+                initial={reduceMotion ? false : { opacity: 0, y: 32 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => handleVenueClick(venue)}
                 className={cn(
-                  "relative group cursor-pointer overflow-hidden rounded-[2.5rem] bg-clay-surface shadow-clay border border-white/5 transition-all duration-500 will-change-transform active:scale-[0.97]",
+                  "relative group cursor-pointer overflow-hidden rounded-[2.5rem] bg-clay-surface shadow-clay border border-white/5",
                   bentoClass
                 )}
-                onMouseEnter={(e) => {
-                  const img = e.currentTarget.querySelector('img');
-                  const overlay = e.currentTarget.querySelector('.metadata-overlay');
-                  const button = e.currentTarget.querySelector('.action-btn');
-                  gsap.to(img, { scale: 1.1, duration: 0.6, ease: "power2.out" });
-                  gsap.to(overlay, { y: 0, opacity: 1, duration: 0.4, ease: "power2.out" });
-                  gsap.to(button, { opacity: 1, x: 0, duration: 0.4, ease: "back.out(1.7)" });
-                }}
-                onMouseLeave={(e) => {
-                  const img = e.currentTarget.querySelector('img');
-                  const overlay = e.currentTarget.querySelector('.metadata-overlay');
-                  const button = e.currentTarget.querySelector('.action-btn');
-                  gsap.to(img, { scale: 1, duration: 0.5, ease: "power2.inOut" });
-                  gsap.to(overlay, { y: 20, opacity: 0, duration: 0.4, ease: "power2.in" });
-                  gsap.to(button, { opacity: 0, x: 20, duration: 0.3, ease: "power2.in" });
-                }}
               >
                 {/* Immersive Image Layer */}
                 <div className="absolute inset-0 z-0">
                   <img 
                     src={venue.imageUrl || "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=1000&q=90"} 
                     alt={venue.name} 
-                    className="w-full h-full object-cover transition-all duration-700" 
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" 
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-void via-void/40 to-transparent opacity-90 transition-opacity group-hover:opacity-80" />
                 </div>
 
                 {/* Content Overlay */}
                 <div className="absolute inset-0 z-10 p-8 md:p-10 flex flex-col justify-end">
-                   {/* Meta Chips (Hover) */}
-                   <div className="metadata-overlay flex flex-wrap gap-2 mb-6 opacity-0 translate-y-5">
+                   {/* Always shown on touch screens, on hover with a mouse */}
+                   <div className="flex flex-wrap gap-2 mb-6 transition duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-y-5 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:translate-y-0">
                       <div className="bg-white/10 backdrop-blur-xl border border-white/20 px-4 py-1.5 rounded-full flex items-center gap-2 shadow-clay">
                          <Users size={14} className="text-white" />
                          <span className="text-[10px] font-bold text-white uppercase tracking-[0.2em]">{venue.capacity}</span>
@@ -244,13 +142,13 @@ export default function VenuesGrid() {
                    </div>
 
                    {/* Floating Action Button */}
-                   <div className="action-btn absolute top-10 right-10 opacity-0 translate-x-10">
+                   <div className="absolute top-8 right-8 md:top-10 md:right-10 transition duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-x-10 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:translate-x-0">
                       <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-void shadow-clay hover:scale-105 transition-transform active:scale-95">
                          <ArrowRight size={28} />
                       </div>
                    </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })
         ) : (

@@ -18,7 +18,7 @@ export default function AttendeeView({ activeTab, setActiveTab }) {
     
     const sortedBookings = useMemo(() => {
         return bookings
-            .filter(b => b.status !== "PENDING" && b.status !== "FAILED")
+            .filter(b => b.status !== "PENDING_PAYMENT" && b.status !== "EXPIRED")
             .sort((a, b) => {
                 if (a.status === "ACTIVE" && b.status !== "ACTIVE") return -1;
                 if (a.status !== "ACTIVE" && b.status === "ACTIVE") return 1;

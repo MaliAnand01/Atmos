@@ -21,6 +21,7 @@ public class EventService {
     private final EventRepository eventRepository;
     private final BookingRepository bookingRepository;
     private final UserRepository userRepository;
+    private final com.itvedant.atmos.Repo.WishlistRepository wishlistRepository;
 
     // Returns all active (non-expired) events
     public List<Event> getAllEvents() {
@@ -37,7 +38,8 @@ public class EventService {
     public List<Event> getEventsByCategory(String category) {
         if (category == null || category.isBlank() || category.equalsIgnoreCase("All"))
             return getAllEvents();
-        return eventRepository.findByCategoryIgnoreCase(category);
+        return eventRepository.findByCategoryIgnoreCase(category).stream()
+                .filter(e -> Boolean.TRUE.equals(e.getActive())).toList();
     }
 
     public Optional<Event> getEventById(Long id) {
@@ -80,7 +82,13 @@ public class EventService {
             }
             // Force organizer ID from the authenticated user, not the request body
             event.setOrganizerId(loggedInUserId);
+        } else if (!"ROLE_ADMIN".equals(executingUser.getRole())) {
+            throw new RuntimeException("Only organizers can create events.");
+        } else if (event.getOrganizerId() == null) {
+            event.setOrganizerId(loggedInUserId);
         }
+        event.setId(null); // always a new event, never an overwrite
+        event.setAvailableCapacity(event.getTotalCapacity());
 
         return eventRepository.save(Objects.requireNonNull(event));
     }
@@ -147,9 +155,13 @@ public class EventService {
         return eventRepository.save(Objects.requireNonNull(event));
     }
 
+    // Bookings and wishlists point at the event, so they go first
+    @Transactional
     public void deleteEvent(Long id) {
         if (id == null)
             return;
+        bookingRepository.deleteByEventId(id);
+        wishlistRepository.deleteByEventId(id);
         eventRepository.deleteById(id);
     }
 }

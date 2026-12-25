@@ -1,49 +1,53 @@
-# 🎵 Atmos — The Ultimate Vibe-Based Event Platform
+# Atmos
 
-Atmos is a premium event discovery and booking platform that focuses on "vibe-based" filtering. Built with a high-performance Spring Boot backend and an ultra-premium React frontend, Atmos provides a seamless experience for attendees, organizers, and administrators.
+Find events in Mumbai by mood. Move a slider from chill to high energy, pick a night, and book a ticket with a QR code.
 
-![Atmos Logo](https://raw.githubusercontent.com/username/repo/main/Atmos_Frontend/public/logo_placeholder.png)
+**Live site:** [theatmos.vercel.app](https://theatmos.vercel.app). The server is on a free plan and sleeps when nobody visits, so logging in can take about a minute the first time.
 
-## 🌟 Key Features
-- **Vibe Slider**: Discover events based on activity intensity and mood using an interactive, GSAP-powered slider.
-- **Dynamic Grid**: A high-performance horizontal scroll feed and bento-style venue grid.
-- **Role-Based Portals**:
-  - **Attendees**: Personal ticket wallet with real-time QR generation and vibe history.
-  - **Organizers**: Full event management suite with an intuitive 4-step creation wizard.
-  - **Admins**: Platform-wide moderation, user management, and venue controls.
-- **Ultra-Premium UI**: Glassmorphism, smooth Lenis scrolling, and Framer Motion transitions.
+## What it does
 
-## 🛠️ Tech Stack
-- **Backend**: Spring Boot 3.4.1, Spring Data JPA, MySQL, Spring Security.
-- **Frontend**: React 18, Vite, Framer Motion, GSAP, TailwindCSS, Phosphor Icons.
-- **Design**: Claymorphism, custom typography (Outfit), and dynamic ambient lighting.
+- **Attendees** browse by mood, category or search, save events, book tickets and cancel them.
+- **Organizers** publish events in a four-step form once an admin approves them, and see their orders.
+- **Admins** approve organizers and manage users, events and venues.
+- Sign-up and password resets use a six-digit code sent by email.
+- Payments go through Razorpay in test mode. Free events skip payment.
 
-## 🚀 Getting Started
+## Built with
 
-### Prerequisites
-- Java 17+
-- Node.js 18+
-- MySQL Server
+- **Backend:** Java 17, Spring Boot 3.4, Spring Security with JWT, Spring Data JPA, MySQL or H2
+- **Frontend:** React 19, Vite, Tailwind CSS, Framer Motion, GSAP
+- **Services:** Brevo for email, Razorpay for payments, Render and Vercel for hosting
 
-### 1. Backend Setup
+## Run it
+
+You need Java 17 or newer and Node.js 20.19 or newer. No database is needed: it uses a built-in one until you set `DB_URL`.
+
 ```bash
 cd Atmos_Backend
+cp .env.example .env
 ./mvnw spring-boot:run
 ```
-*Note: The system automatically seeds an Admin, Organizer, and several Mumbai-based events on first boot.*
 
-### 2. Frontend Setup
 ```bash
 cd Atmos_Frontend
+cp .env.example .env.local
 npm install
 npm run dev
 ```
-Explore the void at `http://localhost:5173`.
 
-## 📁 Project Structure
-- **/Atmos_Backend**: Spring Boot source, data repositories, and API controllers.
-- **/Atmos_Frontend**: React source, premium components, and design assets.
-- **/docs**: Technical analysis, feature designs, and development task lists.
+Open `http://localhost:5173`. Set `ADMIN_PASSWORD` and `DEMO_PASSWORD` in `.env` to log in as `admin@atmos.com`, `organizer@atmos.com` or `testuser@gmail.com`.
 
----
-*Created as a final project to demonstrate full-stack excellence in technical implementation and visual design.*
+## Tests
+
+```bash
+cd Atmos_Backend
+./mvnw test
+```
+
+They run the real app through sign-up, password reset, publishing, booking, cancelling and permission checks. A small local server stands in for Brevo.
+
+## Where things are
+
+- `Atmos_Backend/src/main/java/com/itvedant/atmos`: `Controller`, `Service`, `Repo`, `Entity`, `security`
+- `Atmos_Frontend/src`: `pages`, `components`, `services`
+- `.env.example` in each folder lists the settings. Real keys are never committed.

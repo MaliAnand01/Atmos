@@ -14,4 +14,5 @@ public class UserResponseDTO {
     private String organizerStatus;
     private Boolean verified;
     private String token;
+    private Boolean emailSent;
 }

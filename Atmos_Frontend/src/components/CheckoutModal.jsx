@@ -50,6 +50,13 @@ export default function CheckoutModal({ isOpen, onClose, eventName, eventId, pri
       // 2. Create Razorpay Order
       const orderData = await api.post(`/payments/create-order/${booking.id}`);
       
+      // Free events are confirmed right away, without Razorpay
+      if (orderData.free) {
+        setStep(4);
+        toast.success("Your free ticket is confirmed.");
+        return;
+      }
+
       const options = {
         key: orderData.keyId,
         amount: orderData.amount,
@@ -182,7 +189,7 @@ export default function CheckoutModal({ isOpen, onClose, eventName, eventId, pri
                           variant="primary"
                           onClick={handleRazorpayPayment}
                         >
-                          {loading ? "Initializing..." : "Secure with Razorpay"}
+                          {loading ? "Initializing..." : price > 0 ? "Secure with Razorpay" : "Get free ticket"}
                         </ClayButton>
                     </motion.div>
                 )}

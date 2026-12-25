@@ -14,8 +14,12 @@ import java.util.function.Function;
 @Component
 public class JwtUtil {
 
-    private static final String SECRET_STRING = "ThisIsASecureSecretKeyForAtmosProjectNeedsToBeAtLeast32BytesLong!";
-    private final SecretKey secretKey = Keys.hmacShaKeyFor(SECRET_STRING.getBytes());
+    // Set JWT_SECRET on the host. Without it a new key is made at each start, which only signs people out.
+    private final SecretKey secretKey;
+
+    public JwtUtil(@org.springframework.beans.factory.annotation.Value("${JWT_SECRET:}") String secret) {
+        this.secretKey = secret.isBlank() ? Jwts.SIG.HS256.key().build() : Keys.hmacShaKeyFor(secret.getBytes());
+    }
 
     public static final long JWT_TOKEN_VALIDITY = 24 * 60 * 60 * 1000;
 

@@ -2,6 +2,7 @@ package com.itvedant.atmos.Controller;
 
 import com.itvedant.atmos.Entity.Event;
 import com.itvedant.atmos.Service.EventService;
+import com.itvedant.atmos.security.CurrentUser;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.CacheControl;
 import java.util.concurrent.TimeUnit;
@@ -86,12 +87,14 @@ public class EventController {
     // Updates mutable fields of an existing event
     @PutMapping("/{id}")
     public ResponseEntity<Event> updateEvent(@PathVariable Long id, @RequestBody Event event) {
+        eventService.getEventById(id).ifPresent(e -> CurrentUser.requireOwner(e.getOrganizerId()));
         return ResponseEntity.ok(eventService.updateEvent(id, event));
     }
 
     // Soft-deletes an event by ID
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteEvent(@PathVariable Long id) {
+        eventService.getEventById(id).ifPresent(e -> CurrentUser.requireOwner(e.getOrganizerId()));
         eventService.deleteEvent(id);
         return ResponseEntity.ok(Map.of("message", "Event deleted successfully."));
     }
@@ -101,6 +104,7 @@ public class EventController {
     public ResponseEntity<?> bookEvent(@PathVariable Long userId,
                                        @PathVariable Long eventId,
                                        @RequestParam(defaultValue = "1") Integer quantity) {
+        CurrentUser.requireOwner(userId);
         try {
             return ResponseEntity.ok(eventService.bookEvent(userId, eventId, quantity));
         } catch (RuntimeException e) {

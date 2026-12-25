@@ -20,11 +20,13 @@ public class NotificationController {
 
     @GetMapping("/{userId}")
     public ResponseEntity<List<Notification>> getNotifications(@PathVariable Long userId) {
+        com.itvedant.atmos.security.CurrentUser.requireOwner(userId);
         return ResponseEntity.ok(notificationService.getNotificationsForUser(userId));
     }
 
     @GetMapping("/{userId}/unread-count")
     public ResponseEntity<Map<String, Long>> getUnreadCount(@PathVariable Long userId) {
+        com.itvedant.atmos.security.CurrentUser.requireOwner(userId);
         return ResponseEntity.ok(Map.of("count", notificationService.getUnreadCount(userId)));
     }
 

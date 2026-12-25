@@ -149,7 +149,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess }) {
         // go to otp screen
         setTempUser({ id: userData.id, email: userData.email, password: data.password });
         setMode("otp");
-        toast.success("Registration successful! Check your email for OTP.");
+        if (userData.emailSent === false) {
+          toast.error("Your account is ready, but we could not send the code. Try Resend Code.");
+        } else {
+          toast.success("Registration successful! Check your email for OTP.");
+        }
         return;
       }
 

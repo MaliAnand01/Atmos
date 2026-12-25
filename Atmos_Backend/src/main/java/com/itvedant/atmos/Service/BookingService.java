@@ -41,7 +41,9 @@ public class BookingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
 
-        if ("CANCELLED".equals(booking.getStatus())) {
+        com.itvedant.atmos.security.CurrentUser.requireOwner(booking.getUser().getId());
+
+        if ("CANCELLED".equals(booking.getStatus()) || "EXPIRED".equals(booking.getStatus())) {
             throw new RuntimeException("Booking is already cancelled.");
         }
 

@@ -18,6 +18,7 @@ public class VenueController {
 
 
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<Venue> createVenue(@RequestBody Venue venue) {
         return ResponseEntity.ok(venueService.createVenue(venue));
@@ -28,11 +29,13 @@ public class VenueController {
         return ResponseEntity.ok(venueService.getAllVenues());
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public ResponseEntity<Venue> updateVenue(@PathVariable Long id, @RequestBody Venue updates) {
         return ResponseEntity.ok(venueService.updateVenue(id, updates));
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteVenue(@PathVariable Long id) {
         venueService.deleteVenue(id);

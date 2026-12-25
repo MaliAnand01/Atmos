@@ -13,10 +13,10 @@ import jakarta.annotation.PostConstruct;
 @Service
 public class RazorpayService {
 
-    @Value("${RAZORPAY_KEY_ID}")
+    @Value("${RAZORPAY_KEY_ID:}")
     private String keyId;
 
-    @Value("${RAZORPAY_KEY_SECRET}")
+    @Value("${RAZORPAY_KEY_SECRET:}")
     private String keySecret;
 
     private RazorpayClient client;

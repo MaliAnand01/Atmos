@@ -287,7 +287,7 @@ export default function AdminView({ activeTab, setActiveTab }) {
                             {venuesList.map(venue => (
                                 <ClayCard key={venue.id} className="p-0 border border-white/5 group overflow-hidden">
                                     <div className="h-40 relative">
-                                        <img src={venue.imageUrl || "https://images.unsplash.com/photo-1514525253361-bee8a48790c3?auto=format&fit=crop&q=80"} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt={venue.name} />
+                                        <img src={venue.imageUrl || "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&q=80"} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt={venue.name} />
                                         <div className="absolute inset-0 bg-gradient-to-t from-void via-void/40 to-transparent" />
                                         <div className="absolute bottom-4 left-4">
                                             <h4 className="text-lg font-bold text-white font-display mb-1">{venue.name}</h4>

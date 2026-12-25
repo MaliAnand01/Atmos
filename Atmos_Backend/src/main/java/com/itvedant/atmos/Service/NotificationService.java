@@ -30,6 +30,7 @@ public class NotificationService {
     public void markAsRead(Long notificationId) {
         Notification n = notificationRepository.findById(Objects.requireNonNull(notificationId))
                 .orElseThrow(() -> new RuntimeException("Notification not found"));
+        com.itvedant.atmos.security.CurrentUser.requireOwner(n.getUserId());
         n.setIsRead(true);
         notificationRepository.save(n);
     }

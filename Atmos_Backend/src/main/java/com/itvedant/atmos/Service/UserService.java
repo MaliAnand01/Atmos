@@ -21,6 +21,9 @@ public class UserService {
     private final com.itvedant.atmos.Repo.EventRepository eventRepository;
     private final NotificationService notificationService;
     private final OTPService otpService;
+    private final EventService eventService;
+    private final com.itvedant.atmos.Repo.WishlistRepository wishlistRepository;
+    private final com.itvedant.atmos.Repo.NotificationRepository notificationRepository;
 
     public com.itvedant.atmos.DTO.UserResponseDTO mapToResponse(User user) {
         com.itvedant.atmos.DTO.UserResponseDTO dto = new com.itvedant.atmos.DTO.UserResponseDTO();
@@ -36,7 +39,7 @@ public class UserService {
         return dto;
     }
 
-    // Saves the user, encodes the password, and sends an OTP for email verification
+    // Saves the user with an encoded password
     public User registerUser(User user) {
         if (user == null) {
             throw new RuntimeException("User data must not be null");
@@ -45,9 +48,21 @@ public class UserService {
         if (user.getRole() == null || user.getRole().isBlank()) {
             user.setRole("ROLE_USER");
         }
-        User saved = userRepository.save(Objects.requireNonNull(user));
-        otpService.generateAndSendOTP(saved);
-        return saved;
+        return userRepository.save(Objects.requireNonNull(user));
+    }
+
+    public boolean emailTaken(String email) {
+        return userRepository.findByEmail(email).isPresent();
+    }
+
+    // The account already exists at this point, so a failed email must not look like a failed sign-up
+    public boolean trySendOtp(User user) {
+        try {
+            otpService.generateAndSendOTP(user);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public boolean verifyOtp(Long userId, String otp) {
@@ -113,6 +128,9 @@ public class UserService {
             existing.setUsername(updates.getUsername());
         }
         if (updates.getEmail() != null && !updates.getEmail().isBlank()) {
+            if (!updates.getEmail().equals(existing.getEmail()) && emailTaken(updates.getEmail())) {
+                throw new RuntimeException("This email already has an account.");
+            }
             existing.setEmail(updates.getEmail());
         }
         if (updates.getPassword() != null && !updates.getPassword().isBlank()) {
@@ -152,12 +170,14 @@ public class UserService {
         return saved;
     }
 
-    // Deletes user along with their bookings and events before removing the account
+    // Deletes everything that belongs to the user before removing the account
     @org.springframework.transaction.annotation.Transactional
     public void deleteUser(Long id) {
         if (id == null) return;
         bookingRepository.deleteByUserId(id);
-        eventRepository.deleteByOrganizerId(id);
+        wishlistRepository.deleteByUserId(id);
+        notificationRepository.deleteByUserId(id);
+        eventRepository.findByOrganizerId(id).forEach(event -> eventService.deleteEvent(event.getId()));
         userRepository.deleteById(Objects.requireNonNull(id));
     }
 }

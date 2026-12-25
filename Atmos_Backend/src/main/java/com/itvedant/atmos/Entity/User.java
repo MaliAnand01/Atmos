@@ -23,7 +23,7 @@ public class User {
     private Long id;
 
     @NotBlank(message = "Username is required")
-    @Column(unique = true, nullable = false)
+    @Column(nullable = false) // a full name, so two people may share it
     private String username;
 
     @Email
@@ -33,6 +33,7 @@ public class User {
 
     @NotBlank(message = "Password is required")
     @Column(nullable = false)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     private String role;
@@ -45,8 +46,13 @@ public class User {
     @Column(nullable = false)
     private String organizerStatus = "APPROVED"; 
 
+    // Never sent to the browser: bookings include the user, and organizers can read those
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String otp;
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private LocalDateTime otpExpiry;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Integer otpAttempts;
     @Builder.Default
     private Boolean verified = false;
 

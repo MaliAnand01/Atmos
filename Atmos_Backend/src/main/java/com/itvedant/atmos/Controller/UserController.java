@@ -39,6 +39,7 @@ public class UserController {
     // Returns a single user by ID
     @GetMapping("/{id}")
     public ResponseEntity<?> getUserById(@PathVariable Long id) {
+        com.itvedant.atmos.security.CurrentUser.requireOwner(id);
         return userService.getUserById(id)
                 .map(u -> ResponseEntity.ok((Object) userService.mapToResponse(u)))
                 .orElse(ResponseEntity.notFound().build());

@@ -26,8 +26,8 @@ public class AuthController {
         try {
             String role = body.getRole() != null ? body.getRole() : "ROLE_USER";
 
-            // Prevent self-assignment of admin role via registration
-            if ("ROLE_ADMIN".equalsIgnoreCase(role)) {
+            // Only these two roles can be chosen at sign-up; admin cannot
+            if (!"ROLE_ORGANIZER".equals(role)) {
                 role = "ROLE_USER";
             }
 
@@ -48,15 +48,18 @@ public class AuthController {
                 user.setOrganizerStatus("PENDING");
             }
 
+            if (userService.emailTaken(body.getEmail())) {
+                return ResponseEntity.status(409).body(Map.of("error", "This email already has an account. Please log in."));
+            }
+
+            // No token yet: that comes with the first login after the email is verified
             User saved = userService.registerUser(user);
+            boolean emailSent = userService.trySendOtp(saved);
             com.itvedant.atmos.DTO.UserResponseDTO response = userService.mapToResponse(saved);
-            response.setToken(jwtUtil.generateToken(saved.getEmail(), saved.getRole(), saved.getId()));
+            response.setEmailSent(emailSent);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             String msg = e.getMessage();
-            if (msg != null && msg.contains("Duplicate entry")) {
-                return ResponseEntity.status(409).body(Map.of("error", "Email or username already exists."));
-            }
             return ResponseEntity.badRequest().body(Map.of("error", msg != null ? msg : "Registration failed."));
         }
     }
@@ -77,7 +80,9 @@ public class AuthController {
         }
 
         com.itvedant.atmos.DTO.UserResponseDTO response = userService.mapToResponse(user);
-        response.setToken(jwtUtil.generateToken(user.getEmail(), user.getRole(), user.getId()));
+        if (!Boolean.FALSE.equals(user.getVerified())) {
+            response.setToken(jwtUtil.generateToken(user.getEmail(), user.getRole(), user.getId()));
+        }
         return ResponseEntity.ok(response);
     }
 

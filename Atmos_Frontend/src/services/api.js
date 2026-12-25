@@ -57,7 +57,7 @@ class ApiService {
 
 // Returns a fallback image URL for missing or non-http image links
 export const getImageUrl = (url) => {
-  if (!url || !url.startsWith('http')) return "https://images.unsplash.com/photo-1470221339082-e088f2067c7b?w=800&q=80";
+  if (!url || !url.startsWith('http')) return "https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?w=800&q=80";
   return url;
 };
 

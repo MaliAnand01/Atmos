@@ -18,6 +18,7 @@ public class WishlistController {
 
     @PostMapping("/{userId}/{eventId}")
     public ResponseEntity<?> toggleWishlist(@PathVariable Long userId, @PathVariable Long eventId) {
+        com.itvedant.atmos.security.CurrentUser.requireOwner(userId);
         try {
             String message = wishlistService.toggleWishlist(userId, eventId);
             return ResponseEntity.ok(Map.of("message", message));
@@ -28,6 +29,7 @@ public class WishlistController {
 
     @GetMapping("/{userId}")
     public ResponseEntity<?> getWishlist(@PathVariable Long userId) {
+        com.itvedant.atmos.security.CurrentUser.requireOwner(userId);
         return ResponseEntity.ok(wishlistService.getUserWishlist(userId));
     }
 }

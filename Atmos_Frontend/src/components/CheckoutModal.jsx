@@ -81,7 +81,7 @@ export default function CheckoutModal({ isOpen, onClose, eventName, eventId, pri
               throw new Error("Verification failed.");
             }
           } catch (err) {
-            setErrorMsg("Payment verification failed. Please contact support.");
+            setErrorMsg(err.message || "Payment verification failed. Please contact support.");
             setStep(5);
           }
         },

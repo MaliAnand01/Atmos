@@ -22,6 +22,7 @@ public class EventService {
     private final BookingRepository bookingRepository;
     private final UserRepository userRepository;
     private final com.itvedant.atmos.Repo.WishlistRepository wishlistRepository;
+    private final BookingService bookingService;
 
     // Returns all active (non-expired) events
     public List<Event> getAllEvents() {
@@ -155,11 +156,12 @@ public class EventService {
         return eventRepository.save(Objects.requireNonNull(event));
     }
 
-    // Bookings and wishlists point at the event, so they go first
+    // Ticket holders are refunded, then bookings and wishlists go first because they point at the event
     @Transactional
     public void deleteEvent(Long id) {
         if (id == null)
             return;
+        bookingService.cancelAllForEvent(id);
         bookingRepository.deleteByEventId(id);
         wishlistRepository.deleteByEventId(id);
         eventRepository.deleteById(id);

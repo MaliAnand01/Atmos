@@ -10,6 +10,8 @@ export default function DashboardLayout({ children, activeTab, setActiveTab, tab
     const { dispatch } = useUI();
     const navigate = useNavigate();
     const user = getUser();
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
     const handleLogout = () => {
         logout();
@@ -79,7 +81,7 @@ export default function DashboardLayout({ children, activeTab, setActiveTab, tab
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4 max-w-7xl mx-auto">
                     <div>
-                        <h1 className="text-3xl md:text-4xl font-display font-bold drop-shadow-lg">Good morning, {user?.username}</h1>
+                        <h1 className="text-3xl md:text-4xl font-display font-bold drop-shadow-lg">{greeting}, {user?.username}</h1>
                         <p className="text-text-secondary text-sm mt-1">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
                     </div>
                 </div>

@@ -13,6 +13,8 @@ import jakarta.annotation.PostConstruct;
 @Service
 public class RazorpayService {
 
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(RazorpayService.class);
+
     @Value("${RAZORPAY_KEY_ID:}")
     private String keyId;
 
@@ -33,6 +35,17 @@ public class RazorpayService {
         orderRequest.put("receipt", receipt);
         
         return client.orders.create(orderRequest);
+    }
+
+    // Sends the full payment back. Safe to call again: a payment that is already refunded counts as done.
+    public void refund(String paymentId) {
+        try {
+            if ("refunded".equals(client.payments.fetch(paymentId).get("status"))) return;
+            client.payments.refund(paymentId, new JSONObject());
+        } catch (RazorpayException e) {
+            logger.error("Refund failed for payment {}: {}", paymentId, e.getMessage());
+            throw new RefundFailedException();
+        }
     }
 
     public boolean verifySignature(String orderId, String paymentId, String signature) {

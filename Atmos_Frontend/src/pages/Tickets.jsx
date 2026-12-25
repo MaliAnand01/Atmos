@@ -2,13 +2,17 @@ import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
 import DigitalTicket from "../components/DigitalTicket";
 import Footer from "../components/Footer";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import LoginPrompt from "../components/LoginPrompt";
+import { useUI } from "../context/UIContext";
 import { api } from "../services/api";
 import { getUser } from "../services/authStore";
 
 export default function Tickets() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { state } = useUI();
+  const notice = useLocation().state?.notice;
   const user = getUser();
 
   useEffect(() => {
@@ -25,7 +29,9 @@ export default function Tickets() {
     };
     fetchBookings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, notice]);
+
+  if (!state.isAuthenticated) return <LoginPrompt title="Your tickets" text="Log in to see your tickets." />;
 
   return (
     <motion.div

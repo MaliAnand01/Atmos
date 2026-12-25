@@ -2,8 +2,10 @@ package com.itvedant.atmos.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.itvedant.atmos.Entity.Booking;
+import com.itvedant.atmos.Entity.Event;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -11,9 +13,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.text.DecimalFormat;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executor;
 
 // Sends email through a small Google Apps Script (gmail-sender.gs), which uses Gmail over HTTPS.
 // Render's free plan blocks the SMTP ports, so SMTP cannot work there.
@@ -21,82 +27,94 @@ import java.util.Map;
 public class EmailService {
 
     private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NORMAL).build(); // Apps Script answers through a redirect
     private final ObjectMapper json;
     private final String scriptUrl;
     private final String secret;
+    private final String siteUrl;
+    private final Executor background;
 
     public EmailService(ObjectMapper json,
             @Value("${MAIL_SCRIPT_URL:}") String scriptUrl,
-            @Value("${MAIL_SECRET:}") String secret) {
+            @Value("${MAIL_SECRET:}") String secret,
+            @Value("${SITE_URL:https://theatmos.vercel.app}") String siteUrl,
+            @Qualifier("applicationTaskExecutor") Executor background) {
         this.json = json;
         this.scriptUrl = scriptUrl.trim();
         this.secret = secret.trim();
+        this.siteUrl = siteUrl.trim();
+        this.background = background;
     }
 
     // Waits for the result and throws on failure: without the code the user is stuck
-    public void sendOtpEmail(String toEmail, String otp) {
-        String subject = "Your Atmos verification code";
-        String content = "<html>" +
-                "<body style='font-family: sans-serif; background-color: #0d0f14; color: #ffffff; padding: 40px; text-align: center;'>" +
-                "<div style='max-width: 600px; margin: auto; background-color: #14161e; padding: 40px; border-radius: 20px; border: 1px solid #1e212b;'>" +
-                "<h1 style='color: #00f0ff; margin-bottom: 20px;'>Welcome to Atmos</h1>" +
-                "<p style='color: #a0a0a0; font-size: 16px; line-height: 1.6;'>Elevate your experience. Use the code below to continue.</p>" +
-                "<div style='background-color: #0d0f14; padding: 20px; border-radius: 12px; margin: 30px 0; border: 1px dashed #00f0ff;'>" +
-                "<span style='font-size: 32px; font-weight: bold; letter-spacing: 12px; color: #00f0ff;'>" + otp + "</span>" +
-                "</div>" +
-                "<p style='color: #a0a0a0; font-size: 14px;'>This code will expire in 10 minutes.</p>" +
-                "</div>" +
-                "</body>" +
-                "</html>";
-
-        send(toEmail, subject, content);
+    public void sendOtpEmail(String toEmail, String otp, boolean passwordReset) {
+        String code = "<div style='background-color:#0d0f14;border:1px solid #2a2e3a;border-radius:12px;padding:22px 8px;text-align:center;"
+                + "font-family:Consolas,Menlo,monospace;font-size:34px;font-weight:bold;letter-spacing:8px;color:" + EmailLayout.CYAN + ";'>" + otp + "</div>";
+        send(toEmail, passwordReset ? "Your Atmos password reset code" : "Your Atmos verification code", EmailLayout.page(
+                EmailLayout.CYAN,
+                "Your code is " + otp + ". It works for 10 minutes.",
+                passwordReset ? "Reset your password" : "Confirm your email",
+                passwordReset ? "Enter this code in Atmos to choose a new password." : "Welcome to Atmos. Enter this code to finish creating your account.",
+                code, null, null,
+                passwordReset ? "The code works for 10 minutes. If you did not ask for it, ignore this email and your password stays the same."
+                              : "The code works for 10 minutes. If you did not sign up for Atmos, ignore this email."));
     }
 
-    @org.springframework.scheduling.annotation.Async
     public void sendBookingConfirmationEmail(String toEmail, Booking booking) {
-        String subject = "Your Ticket to Atmos: " + booking.getEvent().getTitle();
-        String dateStr = booking.getEvent().getDateTime().format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"));
-        
-        String content = "<html>" +
-                "<body style='font-family: sans-serif; background-color: #0d0f14; color: #ffffff; padding: 40px; text-align: center;'>" +
-                "<div style='max-width: 600px; margin: auto; background-color: #14161e; padding: 40px; border-radius: 20px; border: 1px solid #1e212b;'>" +
-                "<h1 style='color: #00f0ff; margin-bottom: 20px;'>Booking Confirmed</h1>" +
-                "<p style='color: #a0a0a0; font-size: 16px; line-height: 1.6;'>You're all set! Here are your ticket details for <strong>" + booking.getEvent().getTitle() + "</strong>.</p>" +
-                "<div style='background-color: #0d0f14; padding: 20px; border-radius: 12px; margin: 30px 0; border: 1px dashed #00f0ff; text-align: left;'>" +
-                "<p style='margin: 5px 0; color: #a0a0a0;'><strong>Venue:</strong> <span style='color: #ffffff;'>" + booking.getEvent().getVenue().getName() + "</span></p>" +
-                "<p style='margin: 5px 0; color: #a0a0a0;'><strong>Date & Time:</strong> <span style='color: #ffffff;'>" + dateStr + "</span></p>" +
-                "<p style='margin: 5px 0; color: #a0a0a0;'><strong>Quantity:</strong> <span style='color: #ffffff;'>" + booking.getQuantity() + " Ticket(s)</span></p>" +
-                "<p style='margin: 5px 0; color: #a0a0a0;'><strong>Booking Ref:</strong> <span style='color: #00f0ff; font-weight: bold;'>" + booking.getBookingHash().substring(0, 8).toUpperCase() + "</span></p>" +
-                "</div>" +
-                "<p style='color: #a0a0a0; font-size: 14px;'>Show this email or your dashboard ticket at the entrance.</p>" +
-                "</div>" +
-                "</body>" +
-                "</html>";
-
-        sendEmailWrapper(toEmail, subject, content);
+        Event event = booking.getEvent();
+        double total = (event.getPrice() == null ? 0 : event.getPrice()) * booking.getQuantity();
+        Map<String, String> details = eventDetails(booking);
+        details.put("Total", total > 0 ? "\u20B9" + new DecimalFormat("#,##0.##").format(total) : "Free");
+        details.put("Booking ref", booking.getBookingHash().substring(0, 8).toUpperCase());
+        sendInBackground(toEmail, "Your ticket for " + event.getTitle(), EmailLayout.page(
+                EmailLayout.CYAN,
+                event.getDateTime().format(DATE) + " at " + event.getDateTime().format(TIME),
+                "You're going to " + event.getTitle(),
+                "Your booking is confirmed. Open your ticket and show its QR code at the entrance.",
+                EmailLayout.details(details), "Open your ticket", siteUrl + "/tickets",
+                "Can't make it? You can cancel from your tickets page any time before the event starts."));
     }
 
-    @org.springframework.scheduling.annotation.Async
-    public void sendCancellationEmail(String toEmail, Booking booking) {
-        String subject = "Booking Cancelled: " + booking.getEvent().getTitle();
-        
-        String content = "<html>" +
-                "<body style='font-family: sans-serif; background-color: #0d0f14; color: #ffffff; padding: 40px; text-align: center;'>" +
-                "<div style='max-width: 600px; margin: auto; background-color: #14161e; padding: 40px; border-radius: 20px; border: 1px solid #1e212b;'>" +
-                "<h1 style='color: #ff007f; margin-bottom: 20px;'>Booking Cancelled</h1>" +
-                "<p style='color: #a0a0a0; font-size: 16px; line-height: 1.6;'>This is to confirm that your booking for <strong>" + booking.getEvent().getTitle() + "</strong> has been successfully cancelled.</p>" +
-                "<div style='background-color: #0d0f14; padding: 20px; border-radius: 12px; margin: 30px 0; border: 1px dashed #ff007f;'>" +
-                "<p style='color: #a0a0a0; margin: 0;'>Any applicable refunds will be processed according to our cancellation policy.</p>" +
-                "</div>" +
-                "<p style='color: #a0a0a0; font-size: 14px;'>We hope to see you at another event soon.</p>" +
-                "</div>" +
-                "</body>" +
-                "</html>";
+    public void sendCancellationEmail(String toEmail, Booking booking, boolean refunded, boolean eventRemoved) {
+        Event event = booking.getEvent();
+        String money = refunded
+                ? "We have sent your full payment back. Banks usually take 5 to 7 working days to show it."
+                : "This was a free ticket, so there is nothing to refund.";
+        sendInBackground(toEmail, (eventRemoved ? "Event cancelled: " : "Booking cancelled: ") + event.getTitle(), EmailLayout.page(
+                EmailLayout.PINK, money,
+                eventRemoved ? event.getTitle() + " will not take place" : "Your booking is cancelled",
+                (eventRemoved ? "Sorry, this event was removed, so your booking is cancelled. " : "Your ticket can no longer be used. ") + money,
+                EmailLayout.details(eventDetails(booking)), "Find another event", siteUrl + "/discover",
+                "You are getting this email because you had a ticket for this event."));
+    }
 
-        sendEmailWrapper(toEmail, subject, content);
+    public void sendOrganizerApprovedEmail(String toEmail, String name) {
+        sendInBackground(toEmail, "You can now create events on Atmos", EmailLayout.page(
+                EmailLayout.CYAN, "Your organizer account is approved.",
+                "You're approved, " + name,
+                "Your organizer account is ready. Add your first event and it will appear on Atmos.",
+                "", "Create an event", siteUrl + "/dashboard?tab=events",
+                "You are getting this email because you applied to be an organizer."));
+    }
+
+    private Map<String, String> eventDetails(Booking booking) {
+        Event event = booking.getEvent();
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put("Event", event.getTitle());
+        details.put("Date", event.getDateTime().format(DATE));
+        details.put("Time", event.getDateTime().format(TIME));
+        if (event.getVenue() != null) details.put("Venue", event.getVenue().getName());
+        details.put("Tickets", String.valueOf(booking.getQuantity()));
+        return details;
+    }
+
+    // The text is ready before this runs, so it no longer matters if the event is deleted meanwhile
+    private void sendInBackground(String toEmail, String subject, String content) {
+        background.execute(() -> sendEmailWrapper(toEmail, subject, content));
     }
 
     // For emails that should not stop the booking when they fail

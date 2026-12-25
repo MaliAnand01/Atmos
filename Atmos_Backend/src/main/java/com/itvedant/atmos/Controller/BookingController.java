@@ -52,8 +52,12 @@ public class BookingController {
     @PutMapping("/{bookingId}/cancel")
     public ResponseEntity<?> cancelBooking(@PathVariable Long bookingId) {
         try {
-            bookingService.cancelBooking(bookingId);
-            return ResponseEntity.ok(Map.of("message", "Booking cancelled successfully."));
+            boolean refunded = bookingService.cancelBooking(bookingId);
+            return ResponseEntity.ok(Map.of("refunded", refunded, "message", refunded
+                    ? "Booking cancelled. Your full refund is on its way."
+                    : "Booking cancelled successfully."));
+        } catch (com.itvedant.atmos.Service.RefundFailedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.status(403).body(Map.of("error", e.getMessage()));
         }

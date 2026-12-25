@@ -20,6 +20,11 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(403).body(Map.of("error", e.getMessage()));
     }
 
+    @ExceptionHandler(com.itvedant.atmos.Service.RefundFailedException.class)
+    public ResponseEntity<?> refundFailed(RuntimeException e) {
+        return ResponseEntity.status(502).body(Map.of("error", e.getMessage()));
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<?> unexpected(RuntimeException e) {
         logger.error("Request failed", e);

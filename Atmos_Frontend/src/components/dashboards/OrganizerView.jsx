@@ -83,14 +83,14 @@ export default function OrganizerView({ activeTab, setActiveTab }) {
     };
 
     const handleDeleteEvent = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this event? This will also cancel all bookings.")) return;
+        if (!window.confirm("Are you sure you want to delete this event? This will also cancel all bookings and refund paid tickets.")) return;
         try {
             await api.delete(`/events/${id}`);
             fetchMyEvents();
             toast.success("Event deleted successfully.");
         } catch (err) {
             console.error("Failed to delete event:", err);
-            toast.error("Failed to delete event.");
+            toast.error(err.message || "Failed to delete event.");
         }
     };
 

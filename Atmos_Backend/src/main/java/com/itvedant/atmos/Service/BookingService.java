@@ -20,6 +20,7 @@ public class BookingService {
     private final EventRepository eventRepository;
     private final NotificationService notificationService;
     private final EmailService emailService;
+    private final RazorpayService razorpayService;
 
     public List<Booking> getUserBookings(Long userId) {
         if (userId == null)
@@ -33,12 +34,10 @@ public class BookingService {
         return bookingRepository.findByEventOrganizerId(organizerId);
     }
 
-    // Cancels a booking, restores event capacity, and notifies the user
+    // Cancels a ticket for its owner; returns true if money was sent back
     @Transactional
-    public void cancelBooking(Long bookingId) {
-        if (bookingId == null)
-            return;
-        Booking booking = bookingRepository.findById(bookingId)
+    public boolean cancelBooking(Long bookingId) {
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
 
         com.itvedant.atmos.security.CurrentUser.requireOwner(booking.getUser().getId());
@@ -46,18 +45,62 @@ public class BookingService {
         if ("CANCELLED".equals(booking.getStatus()) || "EXPIRED".equals(booking.getStatus())) {
             throw new RuntimeException("Booking is already cancelled.");
         }
+        if (!isUpcoming(booking)) {
+            throw new RuntimeException("This event has already started, so the ticket can no longer be cancelled.");
+        }
+        return cancel(booking, false);
+    }
 
+    // Used before an event is deleted: ticket holders get their money back and are told
+    @Transactional
+    public void cancelAllForEvent(Long eventId) {
+        bookingRepository.findByEventId(eventId).forEach(booking -> cancelIfHeld(booking, true));
+    }
+
+    // Used before an account is deleted
+    @Transactional
+    public void cancelAllForUser(Long userId) {
+        bookingRepository.findByUserId(userId).forEach(booking -> cancelIfHeld(booking, false));
+    }
+
+    private void cancelIfHeld(Booking booking, boolean eventRemoved) {
+        boolean held = "ACTIVE".equals(booking.getStatus()) || "PENDING_PAYMENT".equals(booking.getStatus());
+        if (held && isUpcoming(booking)) cancel(booking, eventRemoved);
+    }
+
+    private boolean isUpcoming(Booking booking) {
+        return booking.getEvent().getDateTime().isAfter(java.time.LocalDateTime.now());
+    }
+
+    // The refund goes first: if it fails, the exception leaves the ticket untouched
+    private boolean cancel(Booking booking, boolean eventRemoved) {
+        boolean wasTicket = "ACTIVE".equals(booking.getStatus());
+        boolean paid = wasTicket && booking.getRazorpayPaymentId() != null;
+        if (paid) {
+            razorpayService.refund(booking.getRazorpayPaymentId());
+            booking.setPaymentStatus("REFUNDED");
+        }
         booking.setStatus("CANCELLED");
-        bookingRepository.save(Objects.requireNonNull(booking));
+        bookingRepository.save(booking);
 
         Event event = booking.getEvent();
         event.setAvailableCapacity(event.getAvailableCapacity() + booking.getQuantity());
         eventRepository.save(event);
 
-        notificationService.createNotification(booking.getUser().getId(),
-            "Your booking for " + event.getTitle() + " has been cancelled. Any applicable refunds have been initiated.",
-            "CANCELLATION");
-
-        emailService.sendCancellationEmail(booking.getUser().getEmail(), booking);
+        if (wasTicket) {
+            notificationService.createNotification(booking.getUser().getId(),
+                (eventRemoved ? event.getTitle() + " will not take place, so your booking is cancelled."
+                              : "Your booking for " + event.getTitle() + " has been cancelled.")
+                    + (paid ? " Your full payment is on its way back." : ""),
+                "CANCELLATION");
+            emailService.sendCancellationEmail(booking.getUser().getEmail(), booking, paid, eventRemoved);
+            if (!eventRemoved) {
+                notificationService.createNotification(event.getOrganizerId(),
+                    booking.getUser().getUsername() + " cancelled " + booking.getQuantity()
+                        + (booking.getQuantity() > 1 ? " tickets for " : " ticket for ") + event.getTitle() + ".",
+                    "ORGANIZER_NOTIFICATION");
+            }
+        }
+        return paid;
     }
 }

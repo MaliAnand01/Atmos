@@ -35,10 +35,12 @@ function uiReducer(state, action) {
       return {
         ...state,
         notifications: state.notifications.map(n => n.id === action.payload ? { ...n, isRead: true } : n),
-        unreadCount: Math.max(0, state.unreadCount - 1)
+        unreadCount: Math.max(0, state.unreadCount - (state.notifications.some(n => n.id === action.payload && !n.isRead) ? 1 : 0))
       };
+    case 'MARK_ALL_READ':
+      return { ...state, notifications: state.notifications.map(n => ({ ...n, isRead: true })), unreadCount: 0 };
     case 'LOGOUT':
-      return { ...state, isAuthenticated: false, userData: null };
+      return { ...state, isAuthenticated: false, userData: null, notifications: [], unreadCount: 0 };
     default:
       return state;
   }

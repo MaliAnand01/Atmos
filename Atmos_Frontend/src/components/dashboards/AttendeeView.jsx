@@ -171,7 +171,7 @@ export default function AttendeeView({ activeTab, setActiveTab }) {
                                                             ? 'border-white/10 text-text-secondary bg-white/5' 
                                                             : 'border-energy-pink/30 text-energy-pink bg-energy-pink/5'
                                                     }`}>
-                                                        {booking.status || "CONFIRMED"}
+                                                        {isCancelled && booking.paymentStatus === "REFUNDED" ? "REFUNDED" : booking.status || "CONFIRMED"}
                                                     </span>
                                                 </div>
                                                 <h3 className={`text-xl font-bold font-display mb-4 transition-colors truncate ${isCancelled ? 'text-text-secondary' : 'group-hover:text-energy-pink'}`}>{event.title}</h3>

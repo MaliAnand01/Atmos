@@ -23,7 +23,7 @@ public class OTPService {
     private final EmailService emailService;
 
     // Throws if the email could not be sent, so the caller can tell the user
-    public void generateAndSendOTP(User user) {
+    public void generateAndSendOTP(User user, boolean passwordReset) {
         LocalDateTime now = LocalDateTime.now();
         // One code a minute per account, so nobody can use up the daily email limit
         if (user.getOtpExpiry() != null && user.getOtpExpiry().isAfter(now.plusMinutes(VALID_MINUTES - 1))) {
@@ -37,7 +37,7 @@ public class OTPService {
         userRepository.save(user);
 
         try {
-            emailService.sendOtpEmail(user.getEmail(), otp);
+            emailService.sendOtpEmail(user.getEmail(), otp, passwordReset);
         } catch (RuntimeException e) {
             clear(user);
             throw e;

@@ -94,11 +94,25 @@ public class PaymentController {
         boolean isValid = razorpayService.verifySignature(orderId, paymentId, signature);
 
         if (isValid) {
-            Booking booking = bookingRepository.findByRazorpayOrderId(orderId)
-                    .orElseThrow(() -> new RuntimeException("Booking not found for order: " + orderId));
+            Booking booking = bookingRepository.findByRazorpayOrderId(orderId).orElse(null);
+            // The event or account was deleted while the payment was going through
+            if (booking == null) {
+                razorpayService.refund(paymentId);
+                return cancelledWhilePaying();
+            }
 
             if ("ACTIVE".equals(booking.getStatus())) {
                 return ResponseEntity.ok(Map.of("status", "success", "message", "Payment verified."));
+            }
+            // A cancelled booking stays cancelled; money that arrives after that goes back
+            if ("CANCELLED".equals(booking.getStatus())) {
+                if (!"REFUNDED".equals(booking.getPaymentStatus())) {
+                    razorpayService.refund(paymentId);
+                    booking.setRazorpayPaymentId(paymentId);
+                    booking.setPaymentStatus("REFUNDED");
+                    bookingRepository.save(booking);
+                }
+                return cancelledWhilePaying();
             }
             // Paid after the seats were released: take them back, since the money has arrived
             if ("EXPIRED".equals(booking.getStatus())) {
@@ -113,6 +127,11 @@ public class PaymentController {
         }
     }
 
+    private ResponseEntity<?> cancelledWhilePaying() {
+        return ResponseEntity.badRequest().body(Map.of("status", "failed",
+                "error", "This booking was cancelled, so your payment is being refunded."));
+    }
+
     // Turns a booking into a ticket and tells both sides
     private void confirm(Booking booking, String paymentId) {
         booking.setPaymentStatus("SUCCESS");
@@ -122,11 +141,13 @@ public class PaymentController {
         bookingRepository.save(booking);
 
         notificationService.createNotification(booking.getUser().getId(),
-            "Payment Successful! Your ticket to " + booking.getEvent().getTitle() + " is confirmed.",
+            (booking.getQuantity() > 1 ? "Your " + booking.getQuantity() + " tickets for " : "Your ticket for ")
+                + booking.getEvent().getTitle() + (booking.getQuantity() > 1 ? " are" : " is") + " confirmed.",
             "BOOKING");
 
         notificationService.createNotification(booking.getEvent().getOrganizerId(),
-            "New Booking! " + booking.getUser().getUsername() + " booked a ticket for " + booking.getEvent().getTitle(),
+            booking.getUser().getUsername() + " booked " + booking.getQuantity()
+                + (booking.getQuantity() > 1 ? " tickets for " : " ticket for ") + booking.getEvent().getTitle() + ".",
             "ORGANIZER_NOTIFICATION");
 
         emailService.sendBookingConfirmationEmail(booking.getUser().getEmail(), booking);

@@ -32,11 +32,14 @@ public class NotificationController {
 
     @PutMapping("/{id}/read")
     public ResponseEntity<?> markAsRead(@PathVariable Long id) {
-        try {
-            notificationService.markAsRead(id);
-            return ResponseEntity.ok().build();
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        notificationService.markAsRead(id);
+        return ResponseEntity.ok().build();
+    }
+
+    @PutMapping("/{userId}/read-all")
+    public ResponseEntity<?> markAllAsRead(@PathVariable Long userId) {
+        com.itvedant.atmos.security.CurrentUser.requireOwner(userId);
+        notificationService.markAllAsRead(userId);
+        return ResponseEntity.ok().build();
     }
 }

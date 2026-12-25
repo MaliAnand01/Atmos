@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { motion, useMotionValue, useTransform, useSpring } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
 import { Calendar, MapPin, Ticket, ShieldCheck } from "lucide-react";
@@ -36,13 +36,20 @@ export default function DigitalTicket({ booking, index = 0 }) {
   const timeStr = dateObj.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
   const qrData = booking.bookingHash || `atmos-booking-${booking.id}`;
 
+  const [cancelling, setCancelling] = useState(false);
+  const isPaid = Boolean(booking.razorpayPaymentId);
+
   const handleCancel = async () => {
-    if (!window.confirm("Are you sure you want to cancel this booking? Refunds may take 5-7 business days.")) return;
+    if (!window.confirm(isPaid
+      ? "Cancel this booking? You will get a full refund, which usually takes 5 to 7 working days."
+      : "Cancel this booking?")) return;
+    setCancelling(true);
     try {
-      await api.put(`/bookings/${booking.id}/cancel`);
-      toast.success("Booking cancelled successfully!");
+      const result = await api.put(`/bookings/${booking.id}/cancel`);
+      toast.success(result.message || "Booking cancelled successfully!");
       setTimeout(() => window.location.reload(), 1500);
     } catch (e) {
+      setCancelling(false);
       toast.error(e.message || "Failed to cancel booking.");
     }
   };
@@ -115,7 +122,7 @@ export default function DigitalTicket({ booking, index = 0 }) {
                 #{booking.id}
               </span>
               <div className="flex gap-4 items-center">
-                 <button onClick={handleCancel} className="text-xs font-semibold text-energy-pink hover:text-white transition-colors">Cancel</button>
+                 <button onClick={handleCancel} disabled={cancelling} className="disabled:opacity-50 text-xs font-semibold text-energy-pink hover:text-white transition-colors">{cancelling ? "Cancelling..." : "Cancel"}</button>
                  <Link to={`/event/${event.id}`} className="text-xs font-semibold text-[#7b8cde] hover:text-white transition-colors">View Event →</Link>
               </div>
             </div>

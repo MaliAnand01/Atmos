@@ -24,6 +24,7 @@ public class VenueService {
     private final EventRepository eventRepository;
     private final BookingRepository bookingRepository;
     private final WishlistRepository wishlistRepository;
+    private final BookingService bookingService;
 
     public Venue createVenue(Venue venue) {
         return venueRepository.save(Objects.requireNonNull(venue));
@@ -60,6 +61,7 @@ public class VenueService {
         // Clear dependent bookings and wishlists before deleting events (cascade handles the rest)
         List<Event> events = eventRepository.findByVenueId(id);
         for (Event event : events) {
+            bookingService.cancelAllForEvent(event.getId());
             bookingRepository.deleteByEventId(event.getId());
             wishlistRepository.deleteByEventId(event.getId());
         }

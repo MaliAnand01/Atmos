@@ -56,8 +56,7 @@ public class EventCleanupTask {
                 "PENDING_PAYMENT", LocalDateTime.now().minusMinutes(PAYMENT_MINUTES));
         for (Booking booking : unpaid) {
             booking.setStatus("EXPIRED");
-            Event event = booking.getEvent();
-            event.setAvailableCapacity(event.getAvailableCapacity() + booking.getQuantity());
+            eventRepository.returnSeats(booking.getEvent().getId(), booking.getQuantity());
         }
         if (!unpaid.isEmpty()) logger.info("Released seats from {} unpaid bookings", unpaid.size());
     }

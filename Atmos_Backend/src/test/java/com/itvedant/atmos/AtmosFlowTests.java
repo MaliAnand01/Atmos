@@ -298,6 +298,31 @@ class AtmosFlowTests {
     }
 
     @Test
+    void latePaymentForASoldOutEventIsRefunded() throws Exception {
+        JsonNode user = verifiedUser("toolate@example.com", "ROLE_USER");
+        String token = user.get("token").asText();
+        long id = call("POST", "/events/9/book/" + user.get("id") + "?quantity=1", Map.of(), token).body().get("id").asLong();
+        Booking booking = bookings.findById(id).orElseThrow();
+        booking.setRazorpayOrderId("order_pay_late_sold");
+        booking.setBookingTime(LocalDateTime.now().minusHours(1));
+        bookings.save(booking);
+        cleanup.releaseUnpaidSeats();
+        Event event = events.findById(9L).orElseThrow();
+        int seats = event.getAvailableCapacity();
+        event.setAvailableCapacity(0);
+        events.save(event);
+
+        org.mockito.Mockito.when(razorpay.verifySignature("order_pay_late_sold", "pay_late_sold", "good")).thenReturn(true);
+        assertEquals(400, pay("pay_late_sold", token).status());
+        org.mockito.Mockito.verify(razorpay).refund("pay_late_sold");
+        assertEquals("CANCELLED", bookings.findById(id).orElseThrow().getStatus());
+        event = events.findById(9L).orElseThrow();
+        assertEquals(0, event.getAvailableCapacity());
+        event.setAvailableCapacity(seats);
+        events.save(event);
+    }
+
+    @Test
     void startedEventsCannotBeCancelled() throws Exception {
         JsonNode user = verifiedUser("late@example.com", "ROLE_USER");
         long id = paidTicket(user, 6, "pay_late");

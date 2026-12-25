@@ -84,8 +84,7 @@ public class BookingService {
         bookingRepository.save(booking);
 
         Event event = booking.getEvent();
-        event.setAvailableCapacity(event.getAvailableCapacity() + booking.getQuantity());
-        eventRepository.save(event);
+        eventRepository.returnSeats(event.getId(), booking.getQuantity());
 
         if (wasTicket) {
             notificationService.createNotification(booking.getUser().getId(),

@@ -106,25 +106,28 @@ public class PaymentController {
             }
             // A cancelled booking stays cancelled; money that arrives after that goes back
             if ("CANCELLED".equals(booking.getStatus())) {
-                if (!"REFUNDED".equals(booking.getPaymentStatus())) {
-                    razorpayService.refund(paymentId);
-                    booking.setRazorpayPaymentId(paymentId);
-                    booking.setPaymentStatus("REFUNDED");
-                    bookingRepository.save(booking);
-                }
+                if (!"REFUNDED".equals(booking.getPaymentStatus())) refundLatePayment(booking, paymentId);
                 return cancelledWhilePaying();
             }
-            // Paid after the seats were released: take them back, since the money has arrived
-            if ("EXPIRED".equals(booking.getStatus())) {
-                com.itvedant.atmos.Entity.Event event = booking.getEvent();
-                event.setAvailableCapacity(event.getAvailableCapacity() - booking.getQuantity());
-                eventRepository.save(event);
+            if ("EXPIRED".equals(booking.getStatus())
+                    && eventRepository.takeSeats(booking.getEvent().getId(), booking.getQuantity()) == 0) {
+                refundLatePayment(booking, paymentId);
+                return ResponseEntity.badRequest().body(Map.of("status", "failed",
+                        "error", "The payment came too late and the event is sold out, so your payment is being refunded."));
             }
             confirm(booking, paymentId);
             return ResponseEntity.ok(Map.of("status", "success", "message", "Payment verified."));
         } else {
             return ResponseEntity.badRequest().body(Map.of("status", "failed", "message", "Invalid signature."));
         }
+    }
+
+    private void refundLatePayment(Booking booking, String paymentId) {
+        razorpayService.refund(paymentId);
+        booking.setRazorpayPaymentId(paymentId);
+        booking.setPaymentStatus("REFUNDED");
+        booking.setStatus("CANCELLED");
+        bookingRepository.save(booking);
     }
 
     private ResponseEntity<?> cancelledWhilePaying() {

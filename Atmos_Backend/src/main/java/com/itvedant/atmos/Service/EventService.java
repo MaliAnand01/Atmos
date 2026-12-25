@@ -94,7 +94,6 @@ public class EventService {
         return eventRepository.save(Objects.requireNonNull(event));
     }
 
-    // Books tickets atomically; decrements capacity and creates a PENDING_PAYMENT booking
     @Transactional
     public Booking bookEvent(Long userId, Long eventId, Integer quantity) {
         if (userId == null || eventId == null) {
@@ -103,17 +102,14 @@ public class EventService {
         if (quantity == null || quantity < 1 || quantity > 10) {
             throw new RuntimeException("Validation Error: Quantity must be effectively constrained between 1 and 10.");
         }
+        boolean seatsTaken = eventRepository.takeSeats(eventId, quantity) == 1;
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new RuntimeException("Event not found"));
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        if (event.getAvailableCapacity() < quantity) {
+        if (!seatsTaken) {
             throw new RuntimeException("Not enough tickets left. Only " + event.getAvailableCapacity() + " remaining!");
         }
-
-        event.setAvailableCapacity(event.getAvailableCapacity() - quantity);
-        eventRepository.save(event);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
         Booking booking = new Booking();
         booking.setUser(user);
@@ -125,8 +121,13 @@ public class EventService {
     }
 
     // Applies partial updates; only non-null fields from the request are written
+    @Transactional
     public Event updateEvent(Long id, Event updates) {
         if (id == null) throw new RuntimeException("ID must not be null");
+        if (updates.getTotalCapacity() != null && eventRepository.changeCapacity(id, updates.getTotalCapacity()) == 0
+                && eventRepository.existsById(id)) {
+            throw new RuntimeException("Capacity cannot be lower than the tickets already sold.");
+        }
         Event event = eventRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Event not found"));
 
@@ -135,11 +136,6 @@ public class EventService {
         if (updates.getEnergyLevel() != null) event.setEnergyLevel(updates.getEnergyLevel());
         if (updates.getImageUrl() != null) event.setImageUrl(updates.getImageUrl());
         if (updates.getDateTime() != null) event.setDateTime(updates.getDateTime());
-        if (updates.getTotalCapacity() != null) {
-            int sold = event.getTotalCapacity() - event.getAvailableCapacity();
-            event.setTotalCapacity(updates.getTotalCapacity());
-            event.setAvailableCapacity(Math.max(0, updates.getTotalCapacity() - sold));
-        }
         if (updates.getPrice() != null) event.setPrice(updates.getPrice());
         if (updates.getVenue() != null) event.setVenue(updates.getVenue());
         if (updates.getCategory() != null) event.setCategory(updates.getCategory());

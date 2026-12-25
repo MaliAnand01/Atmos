@@ -90,7 +90,7 @@ class SeatRaceTests {
         return IntStream.range(0, count).mapToObj(i -> action);
     }
 
-    int atTheSameMoment(List<Callable<Object>> actions) throws Exception {
+    static int atTheSameMoment(List<Callable<Object>> actions) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger succeeded = new AtomicInteger();
         ExecutorService pool = Executors.newFixedThreadPool(actions.size());

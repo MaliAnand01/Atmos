@@ -10,7 +10,7 @@ Find events in Mumbai by mood. Move a slider from chill to high energy, pick a n
 - **Organizers** publish events in a four-step form once an admin approves them, and see their orders.
 - **Admins** approve organizers and manage users, events and venues.
 - Sign-up and password resets use a six-digit code sent by email.
-- Payments go through Razorpay in test mode. Free events skip payment.
+- Payments go through Razorpay in test mode. Free events skip payment. A signed webhook and a scheduled check make sure a paid ticket arrives even if the buyer closes the page.
 
 ## Built with
 

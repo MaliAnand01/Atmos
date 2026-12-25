@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -112,9 +114,20 @@ public class EmailService {
         return details;
     }
 
-    // The text is ready before this runs, so it no longer matters if the event is deleted meanwhile
+    // The text is ready before this runs, so it no longer matters if the event is deleted meanwhile.
+    // Inside a transaction it waits for the commit: work that is undone and tried again must not send twice.
     private void sendInBackground(String toEmail, String subject, String content) {
-        background.execute(() -> sendEmailWrapper(toEmail, subject, content));
+        Runnable send = () -> background.execute(() -> sendEmailWrapper(toEmail, subject, content));
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            send.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                send.run();
+            }
+        });
     }
 
     // For emails that should not stop the booking when they fail

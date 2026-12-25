@@ -54,13 +54,13 @@ public class BookingService {
     // Used before an event is deleted: ticket holders get their money back and are told
     @Transactional
     public void cancelAllForEvent(Long eventId) {
-        bookingRepository.findByEventId(eventId).forEach(booking -> cancelIfHeld(booking, true));
+        bookingRepository.findByEventIdForUpdate(eventId).forEach(booking -> cancelIfHeld(booking, true));
     }
 
     // Used before an account is deleted
     @Transactional
     public void cancelAllForUser(Long userId) {
-        bookingRepository.findByUserId(userId).forEach(booking -> cancelIfHeld(booking, false));
+        bookingRepository.findByUserIdForUpdate(userId).forEach(booking -> cancelIfHeld(booking, false));
     }
 
     private void cancelIfHeld(Booking booking, boolean eventRemoved) {
